@@ -1,0 +1,95 @@
+name: Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m scripts.create_schema
+      - run: pytest -q
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: pass-requests:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Up compose
+        run: docker compose up -d --build
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health | grep -q '"status":"ok"'; then
+              echo "health ok"
+              break
+            fi
+            sleep 2
+          done
+          RESPONSE=$(curl -fsS -X POST http://localhost:8000/api/v1/pass-requests \
+            -H "Content-Type: application/json" \
+            -H "X-Role: visitor" \
+            -H "X-Actor: smoke-test" \
+            -d '{"visitor_name":"Test","visitor_document":"1234 567890","host_employee":"Ivanov","visit_at":"2026-12-31T10:00:00Z","purpose":"Meeting"}')
+          echo "$RESPONSE"
+          ID=$(echo "$RESPONSE" | python -c "import sys,json; print(json.load(sys.stdin)['id'])")
+          curl -fsS -X POST "http://localhost:8000/api/v1/pass-requests/$ID/actions/submit" \
+            -H "Content-Type: application/json" \
+            -H "X-Role: visitor" \
+            -H "X-Actor: smoke-test" \
+            -d '{}'
+      - if: always()
+        run: docker compose down -v
