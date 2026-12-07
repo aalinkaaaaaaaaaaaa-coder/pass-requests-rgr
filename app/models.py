@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     Boolean,
@@ -17,7 +16,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
-
 ALLOWED_STATUSES = (
     "created",
     "in_progress",
@@ -30,7 +28,7 @@ ALLOWED_STATUSES = (
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def generate_number() -> str:
@@ -41,7 +39,8 @@ class PassRequest(Base):
     __tablename__ = "pass_requests"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('created','in_progress','approved','rejected','issued','expired','cancelled')",
+            "status IN ('created','in_progress','approved','rejected',"
+            "'issued','expired','cancelled')",
             name="ck_pass_requests_status",
         ),
         Index("ix_pass_requests_status", "status"),
@@ -66,9 +65,9 @@ class PassRequest(Base):
 
     security_approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     host_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    reject_reason: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    reject_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
-    history: Mapped[list["PassRequestHistory"]] = relationship(
+    history: Mapped[list[PassRequestHistory]] = relationship(
         back_populates="pass_request",
         order_by="PassRequestHistory.occurred_at",
         cascade="all, delete-orphan",
@@ -87,11 +86,11 @@ class PassRequestHistory(Base):
     )
 
     action: Mapped[str] = mapped_column(String(64), nullable=False)
-    from_status: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     to_status: Mapped[str] = mapped_column(String(32), nullable=False)
     actor_role: Mapped[str] = mapped_column(String(32), nullable=False)
     actor: Mapped[str] = mapped_column(String(255), nullable=False)
-    comment: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    comment: Mapped[str | None] = mapped_column(String(500), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

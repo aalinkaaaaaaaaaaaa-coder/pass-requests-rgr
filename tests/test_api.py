@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 
@@ -8,7 +8,7 @@ def _headers(role="visitor", actor="test-user"):
 
 def _payload(visit_at=None):
     if visit_at is None:
-        visit_at = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        visit_at = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     return {
         "visitor_name": "Иван Иванов",
         "visitor_document": "1234 567890",

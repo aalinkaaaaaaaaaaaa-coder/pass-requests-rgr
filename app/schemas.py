@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,8 +15,8 @@ class PassRequestCreate(BaseModel):
 
 
 class ActionRequest(BaseModel):
-    comment: Optional[str] = Field(default=None, max_length=500)
-    reject_reason: Optional[str] = Field(default=None, max_length=500)
+    comment: str | None = Field(default=None, max_length=500)
+    reject_reason: str | None = Field(default=None, max_length=500)
 
 
 class PassRequestOut(BaseModel):
@@ -35,7 +34,7 @@ class PassRequestOut(BaseModel):
     purpose: str
     security_approved: bool
     host_confirmed: bool
-    reject_reason: Optional[str] = None
+    reject_reason: str | None = None
 
 
 class HistoryOut(BaseModel):
@@ -43,11 +42,11 @@ class HistoryOut(BaseModel):
 
     id: UUID
     action: str
-    from_status: Optional[str]
+    from_status: str | None
     to_status: str
     actor_role: str
     actor: str
-    comment: Optional[str]
+    comment: str | None
     occurred_at: datetime
 
 

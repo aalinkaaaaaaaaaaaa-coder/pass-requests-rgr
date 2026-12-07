@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Body, Depends, Header, Query
 from sqlalchemy import func, select
@@ -56,7 +55,7 @@ def create_pass_request(
 
     visit_at = payload.visit_at
     if visit_at.tzinfo is None:
-        visit_at = visit_at.replace(tzinfo=timezone.utc)
+        visit_at = visit_at.replace(tzinfo=UTC)
 
     entity = PassRequest(
         number=generate_number(),
@@ -88,11 +87,11 @@ def create_pass_request(
 
 @router.get("/pass-requests", response_model=ListOut)
 def list_pass_requests(
-    status: Optional[list[str]] = Query(default=None),
-    created_from: Optional[datetime] = Query(default=None),
-    created_to: Optional[datetime] = Query(default=None),
-    host_employee: Optional[str] = Query(default=None),
-    visitor_name: Optional[str] = Query(default=None),
+    status: list[str] | None = Query(default=None),
+    created_from: datetime | None = Query(default=None),
+    created_to: datetime | None = Query(default=None),
+    host_employee: str | None = Query(default=None),
+    visitor_name: str | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_session),
@@ -147,7 +146,7 @@ def list_actions(
 def perform_action(
     request_id: uuid.UUID,
     action_code: str,
-    payload: Optional[ActionRequest] = Body(default=None),
+    payload: ActionRequest | None = Body(default=None),
     session: Session = Depends(get_session),
     x_role: str = Header(..., alias="X-Role"),
     x_actor: str = Header(..., alias="X-Actor"),
@@ -166,7 +165,7 @@ def perform_action(
     if action.target_status is not None:
         entity.status = action.target_status
 
-    entity.updated_at = datetime.now(timezone.utc)
+    entity.updated_at = datetime.now(UTC)
 
     session.add(
         PassRequestHistory(

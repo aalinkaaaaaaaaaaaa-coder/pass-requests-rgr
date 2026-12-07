@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Callable, Optional
+from datetime import UTC, datetime
 
 from app.errors import (
     ConditionFailedError,
@@ -10,7 +10,6 @@ from app.errors import (
     InvalidTransitionError,
 )
 from app.models import PassRequest
-
 
 Effect = Callable[[PassRequest, dict], None]
 Condition = Callable[[PassRequest, dict], bool]
@@ -20,9 +19,9 @@ Condition = Callable[[PassRequest, dict], bool]
 class Action:
     code: str
     allowed_roles: set[str]
-    target_status: Optional[str] = None
-    condition: Optional[Condition] = None
-    effect: Optional[Effect] = None
+    target_status: str | None = None
+    condition: Condition | None = None
+    effect: Effect | None = None
 
 
 @dataclass
@@ -84,7 +83,7 @@ def _rework(entity: PassRequest, body: dict) -> None:
 
 
 def _visit_in_future(entity: PassRequest, body: dict) -> bool:
-    return entity.visit_at > datetime.now(timezone.utc)
+    return entity.visit_at > datetime.now(UTC)
 
 
 class CreatedState(State):
@@ -92,8 +91,9 @@ class CreatedState(State):
         super().__init__(
             code="created",
             actions={
-                "submit": Action("submit", {"visitor", "host_employee"}, target_status="in_progress"),
-                "cancel": Action("cancel", {"visitor", "host_employee"}, target_status="cancelled"),
+                "submit": Action(
+                    "submit", {"visitor", "host_employee"}, target_status="in_progress"
+                ),
             },
         )
 
