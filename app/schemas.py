@@ -57,3 +57,5 @@ class ListOut(BaseModel):
 
 class ActionsOut(BaseModel):
     actions: list[str]
+
+    

@@ -26,3 +26,4 @@ async def _validation_handler(request: Request, exc: RequestValidationError):
         content={"error": "VALIDATION_ERROR", "detail": str(exc.errors())},
     )
 
+

@@ -23,6 +23,7 @@ from app.states import get_state
 router = APIRouter(tags=["pass-requests"])
 
 
+
 def _get_entity(
     session: Session,
     request_id: uuid.UUID,

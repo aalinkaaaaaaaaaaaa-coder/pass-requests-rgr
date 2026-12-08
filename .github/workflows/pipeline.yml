@@ -121,5 +121,5 @@ jobs:
           fi
 
       - name: Stop containers
-        if: always() # останавливаем контейнеры в любом случае (даже если тест упал)
+        if: always() # останавливаем контейнеры (даже если тест упал)
         run: docker compose down -v
