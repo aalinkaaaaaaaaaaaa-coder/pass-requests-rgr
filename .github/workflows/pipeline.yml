@@ -26,7 +26,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          POSTGRES_DB: postgres
+          POSTGRES_DB: pass_requests
         ports:
           - 5432:5432
         options: >-
@@ -35,7 +35,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/postgres
+      DATABASE_URL: postgresql+psycopg://postgres:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/pass_requests
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,8 +59,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-    deploy:
-    # запускается только после пуша в main и только если lint, test, build прошли успешно
+  deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [lint, test, build]
     runs-on: ubuntu-latest
@@ -76,7 +75,6 @@ jobs:
         run: |
           echo "Ожидание готовности приложения..."
           for i in $(seq 1 30); do
-            # Проверяем /health с помощью curl
             if curl -s -f http://localhost:8000/health | grep -q '"status":"ok"'; then
               echo "Приложение готово!"
               exit 0
@@ -84,7 +82,7 @@ jobs:
             echo "Попытка $i: приложение еще не готово, ждем 2 секунды..."
             sleep 2
           done
-          echo "Приложение не поднялось за отведенное время. Логи:"
+          echo "Приложение не поднялось. Логи:"
           docker compose logs app
           exit 1
 
@@ -98,8 +96,6 @@ jobs:
             -d '{"visitor_name":"Тест Тестович","visitor_document":"1234567890","host_employee":"Петров","visit_at":"2026-12-31T10:00:00Z","purpose":"Smoke Test"}')
           
           echo "Ответ при создании: $RESPONSE"
-          
-          # Извлекаем ID созданной заявки с помощью Python
           ID=$(echo $RESPONSE | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
           echo "Создан ID: $ID"
           
@@ -111,15 +107,13 @@ jobs:
             -d '{}')
             
           echo "Ответ на действие: $ACTION_RESP"
-          
-          # Проверяем, что статус изменился на "in_progress"
           if echo "$ACTION_RESP" | grep -q '"status":"in_progress"'; then
             echo "Smoke-тест пройден успешно!"
           else
-            echo "Ошибка: статус не изменился на in_progress."
+            echo "Ошибка: статус не изменился."
             exit 1
           fi
 
       - name: Stop containers
-        if: always() # останавливаем контейнеры (даже если тест упал)
+        if: always()
         run: docker compose down -v
