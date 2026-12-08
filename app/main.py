@@ -25,3 +25,4 @@ async def _validation_handler(request: Request, exc: RequestValidationError):
         status_code=422,
         content={"error": "VALIDATION_ERROR", "detail": str(exc.errors())},
     )
+

@@ -18,3 +18,5 @@ def health():
             status_code=503,
             content={"status": "fail", "db": "fail"},
         )
+
+    

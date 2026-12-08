@@ -25,3 +25,5 @@ class InvalidTransitionError(AppError):
 class ConditionFailedError(AppError):
     status_code = 422
     code = "CONDITION_FAILED"
+
+    

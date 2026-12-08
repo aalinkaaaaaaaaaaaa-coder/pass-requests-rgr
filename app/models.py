@@ -96,3 +96,5 @@ class PassRequestHistory(Base):
     )
 
     pass_request: Mapped[PassRequest] = relationship(back_populates="history")
+
+    

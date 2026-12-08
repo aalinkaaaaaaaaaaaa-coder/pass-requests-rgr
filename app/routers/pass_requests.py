@@ -198,3 +198,4 @@ def get_history(
         .order_by(PassRequestHistory.occurred_at.asc())
     )
     return session.execute(stmt).scalars().all()
+

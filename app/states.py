@@ -185,3 +185,4 @@ def get_state(status: str) -> State:
     if state is None:
         raise InvalidTransitionError(f"Unknown status '{status}'")
     return state
+

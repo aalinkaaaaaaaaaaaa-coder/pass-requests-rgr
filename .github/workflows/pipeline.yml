@@ -59,37 +59,67 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy:
-    if: github.event_name == 'push'
+    deploy:
+    # запускается только после пуша в main и только если lint, test, build прошли успешно
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [lint, test, build]
     runs-on: ubuntu-latest
     env:
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-      - name: Up compose
+
+      - name: Build and start containers
         run: docker compose up -d --build
-      - name: Smoke test
+
+      - name: Wait for healthcheck
         run: |
-          set -euo pipefail
+          echo "Ожидание готовности приложения..."
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8000/health | grep -q '"status":"ok"'; then
-              echo "health ok"
-              break
+            # Проверяем /health с помощью curl
+            if curl -s -f http://localhost:8000/health | grep -q '"status":"ok"'; then
+              echo "Приложение готово!"
+              exit 0
             fi
+            echo "Попытка $i: приложение еще не готово, ждем 2 секунды..."
             sleep 2
           done
-          RESPONSE=$(curl -fsS -X POST http://localhost:8000/api/v1/pass-requests \
+          echo "Приложение не поднялось за отведенное время. Логи:"
+          docker compose logs app
+          exit 1
+
+      - name: Smoke test - Create and Act
+        run: |
+          echo "Создание сущности (POST /pass-requests)..."
+          RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/pass-requests \
             -H "Content-Type: application/json" \
             -H "X-Role: visitor" \
-            -H "X-Actor: smoke-test" \
-            -d '{"visitor_name":"Test","visitor_document":"1234 567890","host_employee":"Ivanov","visit_at":"2026-12-31T10:00:00Z","purpose":"Meeting"}')
-          echo "$RESPONSE"
-          ID=$(echo "$RESPONSE" | python -c "import sys,json; print(json.load(sys.stdin)['id'])")
-          curl -fsS -X POST "http://localhost:8000/api/v1/pass-requests/$ID/actions/submit" \
+            -H "X-Actor: smoke-test-user" \
+            -d '{"visitor_name":"Тест Тестович","visitor_document":"1234567890","host_employee":"Петров","visit_at":"2026-12-31T10:00:00Z","purpose":"Smoke Test"}')
+          
+          echo "Ответ при создании: $RESPONSE"
+          
+          # Извлекаем ID созданной заявки с помощью Python
+          ID=$(echo $RESPONSE | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
+          echo "Создан ID: $ID"
+          
+          echo "Выполнение действия 'submit' (POST /actions/submit)..."
+          ACTION_RESP=$(curl -s -X POST "http://localhost:8000/api/v1/pass-requests/$ID/actions/submit" \
             -H "Content-Type: application/json" \
             -H "X-Role: visitor" \
-            -H "X-Actor: smoke-test" \
-            -d '{}'
-      - if: always()
+            -H "X-Actor: smoke-test-user" \
+            -d '{}')
+            
+          echo "Ответ на действие: $ACTION_RESP"
+          
+          # Проверяем, что статус изменился на "in_progress"
+          if echo "$ACTION_RESP" | grep -q '"status":"in_progress"'; then
+            echo "Smoke-тест пройден успешно!"
+          else
+            echo "Ошибка: статус не изменился на in_progress."
+            exit 1
+          fi
+
+      - name: Stop containers
+        if: always() # останавливаем контейнеры в любом случае (даже если тест упал)
         run: docker compose down -v
